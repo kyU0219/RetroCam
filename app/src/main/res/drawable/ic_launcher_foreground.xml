@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimal modern camera body + retro amber accent lens -->
+    <path
+        android:fillColor="#F4F4F6"
+        android:pathData="M30,36 L78,36 C82,36 85,39 85,43 L85,71 C85,75 82,78 78,78 L30,78 C26,78 23,75 23,71 L23,43 C23,39 26,36 30,36 Z" />
+    <path
+        android:fillColor="#FF7A2F"
+        android:pathData="M36,30 L48,30 L51,36 L33,36 Z" />
+    <path
+        android:fillColor="#16161A"
+        android:pathData="M54,43 A14,14 0 1,0 54,71 A14,14 0 1,0 54,43 Z" />
+    <path
+        android:fillColor="#FF7A2F"
+        android:pathData="M54,49 A8,8 0 1,0 54,65 A8,8 0 1,0 54,49 Z" />
+    <path
+        android:fillColor="#16161A"
+        android:pathData="M54,53 A4,4 0 1,0 54,61 A4,4 0 1,0 54,53 Z" />
+</vector>
