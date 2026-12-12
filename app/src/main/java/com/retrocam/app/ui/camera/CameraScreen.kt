@@ -18,8 +18,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -258,9 +260,34 @@ fun CameraScreen(
                         .clipToBounds()
                         .onSizeChanged { viewfinderSize = it }
                         .pointerInput(cameraController) {
-                            detectTransformGestures { _, _, zoom, _ ->
-                                if (zoom != 1f) {
-                                    cameraController.scaleZoomBy(zoom)
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                var pinching = false
+                                var cumulativeZoom = 1f
+                                do {
+                                    val event = awaitPointerEvent()
+                                    val activePointers = event.changes.count { it.pressed }
+                                    if (activePointers >= 2) {
+                                        if (!pinching) {
+                                            pinching = true
+                                            cumulativeZoom = 1f
+                                            cameraController.beginPinchZoom()
+                                        }
+                                        val zoomStep = event.calculateZoom()
+                                        if (zoomStep != 1f && zoomStep.isFinite()) {
+                                            cumulativeZoom *= zoomStep
+                                            cameraController.updatePinchZoom(cumulativeZoom)
+                                        }
+                                        event.changes.forEach { change ->
+                                            if (change.pressed) change.consume()
+                                        }
+                                    } else if (pinching) {
+                                        pinching = false
+                                        cameraController.endPinchZoom()
+                                    }
+                                } while (event.changes.any { it.pressed })
+                                if (pinching) {
+                                    cameraController.endPinchZoom()
                                 }
                             }
                         }

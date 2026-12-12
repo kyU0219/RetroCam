@@ -59,6 +59,8 @@ class CameraController(
     private var observedZoomLiveData: LiveData<ZoomState>? = null
     private var observedZoomObserver: Observer<ZoomState>? = null
     private var desiredZoomRatio: Float = 1f
+    private var isPinching: Boolean = false
+    private var pinchBaseRatio: Float = 1f
 
     suspend fun bindToLifecycle(
         lifecycleOwner: LifecycleOwner,
@@ -111,12 +113,19 @@ class CameraController(
 
         val zoomLiveData = camera.cameraInfo.zoomState
         val observer = Observer<ZoomState> { state ->
-            desiredZoomRatio = state.zoomRatio
-            _zoomState.value = CameraZoomState(
-                currentRatio = state.zoomRatio,
-                minRatio = state.minZoomRatio,
-                maxRatio = state.maxZoomRatio
-            )
+            if (!isPinching) {
+                desiredZoomRatio = state.zoomRatio
+                _zoomState.value = CameraZoomState(
+                    currentRatio = state.zoomRatio,
+                    minRatio = state.minZoomRatio,
+                    maxRatio = state.maxZoomRatio
+                )
+            } else {
+                _zoomState.value = _zoomState.value.copy(
+                    minRatio = state.minZoomRatio,
+                    maxRatio = state.maxZoomRatio
+                )
+            }
         }
         zoomLiveData.observe(lifecycleOwner, observer)
         observedZoomLiveData = zoomLiveData
@@ -144,20 +153,31 @@ class CameraController(
         val current = _zoomState.value
         val clamped = ZoomLogic.clampRatio(targetRatio, current.minRatio, current.maxRatio)
         desiredZoomRatio = clamped
+        _zoomState.value = current.copy(currentRatio = clamped)
         camera.cameraControl.setZoomRatio(clamped)
     }
 
-    fun scaleZoomBy(scaleFactor: Float) {
+    fun beginPinchZoom() {
+        isPinching = true
+        pinchBaseRatio = desiredZoomRatio
+    }
+
+    fun updatePinchZoom(cumulativeScale: Float) {
         val camera = boundCamera ?: return
         val current = _zoomState.value
         val next = ZoomLogic.applyPinchScale(
-            currentRatio = desiredZoomRatio,
-            scaleFactor = scaleFactor,
+            baseRatio = pinchBaseRatio,
+            scaleFactor = cumulativeScale,
             minRatio = current.minRatio,
             maxRatio = current.maxRatio
         )
         desiredZoomRatio = next
+        _zoomState.value = current.copy(currentRatio = next)
         camera.cameraControl.setZoomRatio(next)
+    }
+
+    fun endPinchZoom() {
+        isPinching = false
     }
 
     fun focusAt(x: Float, y: Float, viewWidth: Float, viewHeight: Float) {

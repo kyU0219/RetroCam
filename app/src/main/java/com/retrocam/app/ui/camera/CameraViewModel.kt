@@ -123,12 +123,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         isCapturing = false,
                         lastSavedPhotoUri = savedPhoto.uri,
                         lastSavedThumbnail = thumbnail.asImageBitmap(),
-                        captureCount = it.captureCount + 1,
-                        statusMessage = CameraStatusMessage(
-                            id = System.nanoTime(),
-                            text = getApplication<Application>().getString(R.string.capture_saved),
-                            isError = false
-                        )
+                        captureCount = it.captureCount + 1
                     )
                 }
             } catch (t: Throwable) {

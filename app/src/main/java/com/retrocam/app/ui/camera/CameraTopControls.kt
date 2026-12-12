@@ -55,7 +55,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.retrocam.app.R
 import com.retrocam.app.model.AspectRatioOption
 import com.retrocam.app.model.CompositionGuide
@@ -93,68 +92,54 @@ fun CameraTopControls(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "RETROCAM",
-                style = MaterialTheme.typography.labelLarge.copy(
-                    letterSpacing = 2.0.sp,
-                    fontWeight = FontWeight.Bold
+            TopIconPill(
+                icon = when (flashOption) {
+                    FlashOption.OFF -> Icons.Rounded.FlashOff
+                    FlashOption.ON -> Icons.Rounded.FlashOn
+                    FlashOption.AUTO -> Icons.Rounded.FlashAuto
+                },
+                description = stringResource(
+                    R.string.flash_control_description,
+                    flashOption.displayName
                 ),
-                color = MaterialTheme.colorScheme.onBackground
+                isActive = hasFlashUnit && flashOption != FlashOption.OFF,
+                enabled = hasFlashUnit,
+                onClick = onFlashClick
             )
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TopIconPill(
-                    icon = when (flashOption) {
-                        FlashOption.OFF -> Icons.Rounded.FlashOff
-                        FlashOption.ON -> Icons.Rounded.FlashOn
-                        FlashOption.AUTO -> Icons.Rounded.FlashAuto
-                    },
-                    description = stringResource(
-                        R.string.flash_control_description,
-                        flashOption.displayName
-                    ),
-                    isActive = hasFlashUnit && flashOption != FlashOption.OFF,
-                    enabled = hasFlashUnit,
-                    onClick = onFlashClick
-                )
-                TopIconPill(
-                    icon = if (compositionGuide == CompositionGuide.NONE) {
-                        Icons.Rounded.GridOff
-                    } else {
-                        Icons.Rounded.GridOn
-                    },
-                    description = stringResource(
-                        R.string.guide_control_description,
-                        compositionGuide.displayName
-                    ),
-                    isActive = activePanel == TopControlPanel.COMPOSITION_GUIDE ||
-                        compositionGuide != CompositionGuide.NONE,
-                    enabled = true,
-                    onClick = { onTogglePanel(TopControlPanel.COMPOSITION_GUIDE) }
-                )
-                TopIconPill(
-                    icon = Icons.Rounded.DateRange,
-                    description = stringResource(R.string.date_stamp_control_description),
-                    isActive = activePanel == TopControlPanel.DATE_STAMP || dateStamp.enabled,
-                    enabled = true,
-                    onClick = { onTogglePanel(TopControlPanel.DATE_STAMP) }
-                )
-                AspectRatioTriggerPill(
-                    aspectRatio = aspectRatio,
-                    isExpanded = activePanel == TopControlPanel.ASPECT_RATIO,
-                    onClick = { onTogglePanel(TopControlPanel.ASPECT_RATIO) }
-                )
-            }
+            TopIconPill(
+                icon = if (compositionGuide == CompositionGuide.NONE) {
+                    Icons.Rounded.GridOff
+                } else {
+                    Icons.Rounded.GridOn
+                },
+                description = stringResource(
+                    R.string.guide_control_description,
+                    compositionGuide.displayName
+                ),
+                isActive = activePanel == TopControlPanel.COMPOSITION_GUIDE ||
+                    compositionGuide != CompositionGuide.NONE,
+                enabled = true,
+                onClick = { onTogglePanel(TopControlPanel.COMPOSITION_GUIDE) }
+            )
+            TopIconPill(
+                icon = Icons.Rounded.DateRange,
+                description = stringResource(R.string.date_stamp_control_description),
+                isActive = activePanel == TopControlPanel.DATE_STAMP || dateStamp.enabled,
+                enabled = true,
+                onClick = { onTogglePanel(TopControlPanel.DATE_STAMP) }
+            )
+            AspectRatioTriggerPill(
+                aspectRatio = aspectRatio,
+                isExpanded = activePanel == TopControlPanel.ASPECT_RATIO,
+                onClick = { onTogglePanel(TopControlPanel.ASPECT_RATIO) }
+            )
         }
 
         // Expandable Aspect Ratio Picker
@@ -379,17 +364,19 @@ fun DateStampControlCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = datePreviewText,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold
-                    ),
+                SevenSegmentDatePreview(
+                    dateText = datePreviewText,
                     color = if (config.enabled) {
                         config.color.composeColor
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                    },
+                    glowColor = if (config.enabled) {
+                        Color(config.color.argbGlowColor)
+                    } else {
+                        Color.Transparent
+                    },
+                    digitHeight = 13.dp
                 )
             }
 

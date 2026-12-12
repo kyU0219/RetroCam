@@ -1,7 +1,8 @@
 package com.retrocam.app.model
 
 import java.util.Locale
-import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.roundToInt
 
 data class CameraZoomState(
@@ -21,68 +22,47 @@ object ZoomLogic {
     }
 
     fun applyPinchScale(
-        currentRatio: Float,
+        baseRatio: Float,
         scaleFactor: Float,
         minRatio: Float,
         maxRatio: Float
     ): Float {
         if (!scaleFactor.isFinite() || scaleFactor <= 0f) {
-            return clampRatio(currentRatio, minRatio, maxRatio)
+            return clampRatio(baseRatio, minRatio, maxRatio)
         }
-        return clampRatio(currentRatio * scaleFactor, minRatio, maxRatio)
+        return clampRatio(baseRatio * scaleFactor, minRatio, maxRatio)
     }
 
     /**
-     * Builds up to 4 clean zoom presets tailored to the device's supported zoom range.
+     * Maps a zoom ratio onto a perceptually uniform [0f, 1f] logarithmic slider fraction.
      */
-    fun buildPresetRatios(minRatio: Float, maxRatio: Float): List<Float> {
-        val presets = mutableListOf<Float>()
-
-        if (minRatio <= 0.75f) {
-            val wideRounded = (minRatio * 10f).roundToInt() / 10f
-            presets.add(wideRounded.coerceIn(minRatio, 0.7f))
-        }
-
-        if (1f in minRatio..maxRatio) {
-            presets.add(1f)
-        } else {
-            presets.add(minRatio)
-        }
-
-        if (maxRatio >= 2f) {
-            presets.add(2f)
-        }
-        if (maxRatio >= 3f) {
-            presets.add(3f)
-        } else if (maxRatio >= 1.5f && presets.none { abs(it - maxRatio) < 0.25f } && presets.size < 3) {
-            val roundedMax = (maxRatio * 10f).roundToInt() / 10f
-            presets.add(roundedMax)
-        }
-
-        return presets.distinctBy { (it * 10f).roundToInt() }
+    fun ratioToSliderFraction(ratio: Float, minRatio: Float, maxRatio: Float): Float {
+        val safeMin = minRatio.coerceAtLeast(0.1f)
+        val safeMax = maxRatio.coerceAtLeast(safeMin)
+        if (safeMax <= safeMin + 0.001f) return 0f
+        val clamped = clampRatio(ratio, safeMin, safeMax)
+        val frac = ln(clamped / safeMin) / ln(safeMax / safeMin)
+        return frac.coerceIn(0f, 1f)
     }
 
-    fun findClosestPresetIndex(currentRatio: Float, presets: List<Float>): Int {
-        if (presets.isEmpty()) return -1
-        var bestIdx = 0
-        var bestDiff = Float.MAX_VALUE
-        presets.forEachIndexed { index, ratio ->
-            val diff = abs(currentRatio - ratio)
-            if (diff < bestDiff) {
-                bestDiff = diff
-                bestIdx = index
-            }
-        }
-        return bestIdx
+    /**
+     * Maps a [0f, 1f] slider fraction back to a continuous zoom ratio.
+     */
+    fun sliderFractionToRatio(fraction: Float, minRatio: Float, maxRatio: Float): Float {
+        val safeMin = minRatio.coerceAtLeast(0.1f)
+        val safeMax = maxRatio.coerceAtLeast(safeMin)
+        val f = if (fraction.isFinite()) fraction.coerceIn(0f, 1f) else 0f
+        if (safeMax <= safeMin + 0.001f) return safeMin
+        val ratio = safeMin * exp(f * ln(safeMax / safeMin))
+        return clampRatio(ratio, safeMin, safeMax)
     }
 
+    /**
+     * Formats continuous zoom ratio to 1 decimal place (e.g., "1.0x", "1.5x").
+     */
     fun formatZoomLabel(ratio: Float): String {
-        val roundedTenth = (ratio * 10f).roundToInt() / 10f
-        val isWhole = abs(roundedTenth - roundedTenth.roundToInt()) < 0.05f
-        return if (isWhole) {
-            "${roundedTenth.roundToInt()}x"
-        } else {
-            String.format(Locale.US, "%.1fx", roundedTenth)
-        }
+        val safe = if (ratio.isFinite() && ratio > 0f) ratio else 1f
+        val roundedTenth = (safe * 10f).roundToInt() / 10f
+        return String.format(Locale.US, "%.1fx", roundedTenth)
     }
 }

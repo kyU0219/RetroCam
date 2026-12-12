@@ -1,22 +1,20 @@
 package com.retrocam.app.ui.camera
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,23 +26,29 @@ import androidx.compose.ui.unit.sp
 import com.retrocam.app.model.CameraZoomState
 import com.retrocam.app.model.ZoomLogic
 import com.retrocam.app.ui.theme.GlassOverlay
-import kotlin.math.abs
 
+/**
+ * Continuous zoom indicator + slim logarithmic slider.
+ * Updates live during 2-finger pinch gestures and supports smooth 1-finger dragging;
+ * tapping the numeric badge resets zoom to 1.0x.
+ */
 @Composable
 fun ZoomControls(
     zoomState: CameraZoomState,
     onSelectZoomRatio: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val presets = remember(zoomState.minRatio, zoomState.maxRatio) {
-        ZoomLogic.buildPresetRatios(zoomState.minRatio, zoomState.maxRatio)
-    }
-    if (!zoomState.isZoomSupported || presets.size <= 1) return
+    if (!zoomState.isZoomSupported) return
 
-    val activeIndex = ZoomLogic.findClosestPresetIndex(zoomState.currentRatio, presets)
+    val sliderFraction = ZoomLogic.ratioToSliderFraction(
+        ratio = zoomState.currentRatio,
+        minRatio = zoomState.minRatio,
+        maxRatio = zoomState.maxRatio
+    )
 
     Row(
         modifier = modifier
+            .height(36.dp)
             .clip(RoundedCornerShape(50))
             .background(GlassOverlay)
             .border(
@@ -52,57 +56,52 @@ fun ZoomControls(
                 color = Color.White.copy(alpha = 0.14f),
                 shape = RoundedCornerShape(50)
             )
-            .padding(horizontal = 6.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(start = 10.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        presets.forEachIndexed { index, presetRatio ->
-            val isActive = index == activeIndex
-            val displayRatio = if (isActive && abs(zoomState.currentRatio - presetRatio) >= 0.15f) {
-                zoomState.currentRatio
-            } else {
-                presetRatio
-            }
-
-            val bgColor by animateColorAsState(
-                targetValue = if (isActive) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    Color.Transparent
-                },
-                animationSpec = tween(140),
-                label = "zoomPillBg"
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .clickable {
+                    val resetTarget = ZoomLogic.clampRatio(1f, zoomState.minRatio, zoomState.maxRatio)
+                    onSelectZoomRatio(resetTarget)
+                }
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = ZoomLogic.formatZoomLabel(zoomState.currentRatio),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.5.sp
+                ),
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1
             )
-            val textColor by animateColorAsState(
-                targetValue = if (isActive) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    Color.White.copy(alpha = 0.88f)
-                },
-                animationSpec = tween(140),
-                label = "zoomPillText"
-            )
-
-            Box(
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 36.dp, minHeight = 28.dp)
-                    .clip(CircleShape)
-                    .background(bgColor)
-                    .clickable { onSelectZoomRatio(presetRatio) }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = ZoomLogic.formatZoomLabel(displayRatio),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                        fontSize = 11.sp
-                    ),
-                    color = textColor,
-                    maxLines = 1
-                )
-            }
         }
+
+        Spacer(modifier = Modifier.width(6.dp))
+
+        Slider(
+            value = sliderFraction,
+            onValueChange = { fraction ->
+                val targetRatio = ZoomLogic.sliderFractionToRatio(
+                    fraction = fraction,
+                    minRatio = zoomState.minRatio,
+                    maxRatio = zoomState.maxRatio
+                )
+                onSelectZoomRatio(targetRatio)
+            },
+            valueRange = 0f..1f,
+            modifier = Modifier
+                .width(128.dp)
+                .height(24.dp),
+            colors = SliderDefaults.colors(
+                thumbColor = Color.White,
+                activeTrackColor = MaterialTheme.colorScheme.primary,
+                inactiveTrackColor = Color.White.copy(alpha = 0.25f)
+            )
+        )
     }
 }

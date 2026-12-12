@@ -5,7 +5,6 @@
     <string name="camera_permission_rationale">レトロカメラで撮影するには、カメラの使用を許可してください。</string>
     <string name="camera_permission_grant">カメラを許可する</string>
     <string name="camera_permission_settings">設定を開く</string>
-    <string name="capture_saved">Pictures/RetroCam に保存しました</string>
     <string name="capture_failed">撮影または保存に失敗しました</string>
     <string name="camera_init_failed">カメラの起動に失敗しました</string>
     <string name="shutter_content_description">撮影</string>
