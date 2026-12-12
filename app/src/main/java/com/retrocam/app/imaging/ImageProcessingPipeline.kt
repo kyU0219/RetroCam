@@ -3,6 +3,8 @@ package com.retrocam.app.imaging
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.retrocam.app.model.AspectRatioOption
+import com.retrocam.app.model.DateStampConfig
+import com.retrocam.app.model.DateStampFormat
 import com.retrocam.app.model.RetroFilter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -11,7 +13,9 @@ data class CaptureProcessingRequest(
     val jpegBytes: ByteArray,
     val rotationDegrees: Int,
     val aspectRatio: AspectRatioOption,
-    val filter: RetroFilter = RetroFilter.NONE
+    val filter: RetroFilter = RetroFilter.NONE,
+    val dateStamp: DateStampConfig = DateStampConfig(),
+    val dateStampText: String = DateStampFormat.formatDate()
 )
 
 class ImageProcessingPipeline(
@@ -58,12 +62,60 @@ class ImageProcessingPipeline(
             }
         }
 
-        return applyPostCropEffects(prepared, request.filter)
+        return applyPostCropEffects(
+            source = prepared,
+            filter = request.filter,
+            dateStamp = request.dateStamp,
+            dateStampText = request.dateStampText
+        )
+    }
+
+    suspend fun processGalleryBitmap(
+        source: Bitmap,
+        cropAspectRatio: AspectRatioOption?,
+        filter: RetroFilter,
+        dateStamp: DateStampConfig = DateStampConfig(),
+        dateStampText: String = DateStampFormat.formatDate()
+    ): Bitmap {
+        val prepared = withContext(Dispatchers.Default) {
+            var current = source
+            try {
+                if (cropAspectRatio != null) {
+                    val cropped = BitmapTransform.cropToAspectRatio(current, cropAspectRatio)
+                    if (cropped !== current) {
+                        current.recycle()
+                        current = cropped
+                    }
+                }
+
+                val resized = BitmapTransform.limitMaxDimension(current)
+                if (resized !== current) {
+                    current.recycle()
+                    current = resized
+                }
+
+                current
+            } catch (t: Throwable) {
+                if (!current.isRecycled) {
+                    current.recycle()
+                }
+                throw t
+            }
+        }
+
+        return applyPostCropEffects(
+            source = prepared,
+            filter = filter,
+            dateStamp = dateStamp,
+            dateStampText = dateStampText
+        )
     }
 
     suspend fun applyPostCropEffects(
         source: Bitmap,
-        filter: RetroFilter
+        filter: RetroFilter,
+        dateStamp: DateStampConfig = DateStampConfig(),
+        dateStampText: String = DateStampFormat.formatDate()
     ): Bitmap {
         var current = source
         try {
@@ -72,6 +124,21 @@ class ImageProcessingPipeline(
                 current.recycle()
                 current = filtered
             }
+
+            if (dateStamp.enabled) {
+                val stamped = withContext(Dispatchers.Default) {
+                    DateStampRenderer.applyDateStamp(
+                        source = current,
+                        config = dateStamp,
+                        dateText = dateStampText
+                    )
+                }
+                if (stamped !== current) {
+                    current.recycle()
+                    current = stamped
+                }
+            }
+
             return current
         } catch (t: Throwable) {
             if (!current.isRecycled) {

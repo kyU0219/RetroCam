@@ -23,9 +23,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.FlashAuto
 import androidx.compose.material.icons.rounded.FlashOff
 import androidx.compose.material.icons.rounded.FlashOn
@@ -35,6 +37,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -53,13 +59,17 @@ import androidx.compose.ui.unit.sp
 import com.retrocam.app.R
 import com.retrocam.app.model.AspectRatioOption
 import com.retrocam.app.model.CompositionGuide
+import com.retrocam.app.model.DateStampColor
+import com.retrocam.app.model.DateStampConfig
+import com.retrocam.app.model.DateStampFormat
 import com.retrocam.app.model.FlashOption
 import kotlin.math.roundToInt
 
 enum class TopControlPanel {
     NONE,
     ASPECT_RATIO,
-    COMPOSITION_GUIDE
+    COMPOSITION_GUIDE,
+    DATE_STAMP
 }
 
 @Composable
@@ -69,12 +79,15 @@ fun CameraTopControls(
     hasFlashUnit: Boolean,
     compositionGuide: CompositionGuide,
     guideOpacity: Float,
+    dateStamp: DateStampConfig,
     activePanel: TopControlPanel,
     onTogglePanel: (TopControlPanel) -> Unit,
     onAspectRatioSelected: (AspectRatioOption) -> Unit,
     onFlashClick: () -> Unit,
     onCompositionGuideSelected: (CompositionGuide) -> Unit,
     onGuideOpacityChanged: (Float) -> Unit,
+    onDateStampToggle: (Boolean) -> Unit,
+    onDateStampColorSelected: (DateStampColor) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -100,15 +113,41 @@ fun CameraTopControls(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FlashControlPill(
-                    flashOption = flashOption,
+                TopIconPill(
+                    icon = when (flashOption) {
+                        FlashOption.OFF -> Icons.Rounded.FlashOff
+                        FlashOption.ON -> Icons.Rounded.FlashOn
+                        FlashOption.AUTO -> Icons.Rounded.FlashAuto
+                    },
+                    description = stringResource(
+                        R.string.flash_control_description,
+                        flashOption.displayName
+                    ),
+                    isActive = hasFlashUnit && flashOption != FlashOption.OFF,
                     enabled = hasFlashUnit,
                     onClick = onFlashClick
                 )
-                GuideTriggerPill(
-                    guide = compositionGuide,
-                    isExpanded = activePanel == TopControlPanel.COMPOSITION_GUIDE,
+                TopIconPill(
+                    icon = if (compositionGuide == CompositionGuide.NONE) {
+                        Icons.Rounded.GridOff
+                    } else {
+                        Icons.Rounded.GridOn
+                    },
+                    description = stringResource(
+                        R.string.guide_control_description,
+                        compositionGuide.displayName
+                    ),
+                    isActive = activePanel == TopControlPanel.COMPOSITION_GUIDE ||
+                        compositionGuide != CompositionGuide.NONE,
+                    enabled = true,
                     onClick = { onTogglePanel(TopControlPanel.COMPOSITION_GUIDE) }
+                )
+                TopIconPill(
+                    icon = Icons.Rounded.DateRange,
+                    description = stringResource(R.string.date_stamp_control_description),
+                    isActive = activePanel == TopControlPanel.DATE_STAMP || dateStamp.enabled,
+                    enabled = true,
+                    onClick = { onTogglePanel(TopControlPanel.DATE_STAMP) }
                 )
                 AspectRatioTriggerPill(
                     aspectRatio = aspectRatio,
@@ -290,28 +329,159 @@ fun CameraTopControls(
                 }
             }
         }
+
+        // Expandable Date Stamp Panel
+        AnimatedVisibility(
+            visible = activePanel == TopControlPanel.DATE_STAMP,
+            enter = expandVertically(tween(180)) + fadeIn(tween(150)),
+            exit = shrinkVertically(tween(150)) + fadeOut(tween(120))
+        ) {
+            DateStampControlCard(
+                config = dateStamp,
+                datePreviewText = DateStampFormat.formatDate(),
+                onToggle = onDateStampToggle,
+                onColorSelected = onDateStampColorSelected,
+                modifier = Modifier.padding(top = 10.dp)
+            )
+        }
     }
 }
 
 @Composable
-private fun FlashControlPill(
-    flashOption: FlashOption,
+fun DateStampControlCard(
+    config: DateStampConfig,
+    datePreviewText: String,
+    onToggle: (Boolean) -> Unit,
+    onColorSelected: (DateStampColor) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(14.dp)
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.date_stamp_title),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = datePreviewText,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = if (config.enabled) {
+                        config.color.composeColor
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
+
+            Switch(
+                checked = config.enabled,
+                onCheckedChange = onToggle,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary
+                )
+            )
+        }
+
+        if (config.enabled) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                DateStampColor.entries.forEach { colorOption ->
+                    val isSelected = colorOption == config.color
+                    val bgColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                        },
+                        animationSpec = tween(140),
+                        label = "dateColorBg"
+                    )
+                    val borderColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            colorOption.composeColor
+                        } else {
+                            Color.Transparent
+                        },
+                        animationSpec = tween(140),
+                        label = "dateColorBorder"
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { selected = isSelected }
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(bgColor)
+                            .border(
+                                width = 1.5.dp,
+                                color = borderColor,
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                            .clickable { onColorSelected(colorOption) }
+                            .padding(vertical = 7.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(colorOption.composeColor)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = colorOption.displayName,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopIconPill(
+    icon: ImageVector,
+    description: String,
+    isActive: Boolean,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    val isActive = enabled && flashOption != FlashOption.OFF
-    val icon = when (flashOption) {
-        FlashOption.OFF -> Icons.Rounded.FlashOff
-        FlashOption.ON -> Icons.Rounded.FlashOn
-        FlashOption.AUTO -> Icons.Rounded.FlashAuto
-    }
-    val description = stringResource(R.string.flash_control_description, flashOption.displayName)
-
-    Row(
+    Box(
         modifier = Modifier
             .semantics { contentDescription = description }
-            .alpha(if (enabled) 1f else 0.4f)
-            .clip(RoundedCornerShape(50))
+            .alpha(if (enabled) 1f else 0.38f)
+            .size(34.dp)
+            .clip(CircleShape)
             .background(
                 if (isActive) {
                     MaterialTheme.colorScheme.primaryContainer
@@ -326,11 +496,10 @@ private fun FlashControlPill(
                 } else {
                     MaterialTheme.colorScheme.surfaceVariant
                 },
-                shape = RoundedCornerShape(50)
+                shape = CircleShape
             )
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
@@ -340,74 +509,8 @@ private fun FlashControlPill(
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
-            modifier = Modifier.size(15.dp)
+            modifier = Modifier.size(17.dp)
         )
-        Spacer(modifier = Modifier.width(3.dp))
-        Text(
-            text = flashOption.displayName,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (isActive) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            }
-        )
-    }
-}
-
-@Composable
-private fun GuideTriggerPill(
-    guide: CompositionGuide,
-    isExpanded: Boolean,
-    onClick: () -> Unit
-) {
-    val isActive = isExpanded || guide != CompositionGuide.NONE
-    val icon = if (guide == CompositionGuide.NONE) Icons.Rounded.GridOff else Icons.Rounded.GridOn
-    val description = stringResource(R.string.guide_control_description, guide.displayName)
-
-    Row(
-        modifier = Modifier
-            .semantics { contentDescription = description }
-            .clip(RoundedCornerShape(50))
-            .background(
-                if (isActive) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surface
-                }
-            )
-            .border(
-                width = 1.dp,
-                color = if (isActive) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                },
-                shape = RoundedCornerShape(50)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (isActive) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            modifier = Modifier.size(15.dp)
-        )
-        if (guide != CompositionGuide.NONE) {
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = guide.shortName,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                maxLines = 1
-            )
-        }
     }
 }
 
@@ -422,6 +525,7 @@ private fun AspectRatioTriggerPill(
     Row(
         modifier = Modifier
             .semantics { contentDescription = description }
+            .height(34.dp)
             .clip(RoundedCornerShape(50))
             .background(
                 if (isExpanded) {
@@ -440,7 +544,7 @@ private fun AspectRatioTriggerPill(
                 shape = RoundedCornerShape(50)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -451,12 +555,12 @@ private fun AspectRatioTriggerPill(
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
-            modifier = Modifier.size(15.dp)
+            modifier = Modifier.size(14.dp)
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = aspectRatio.label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
             color = if (isExpanded) {
                 MaterialTheme.colorScheme.onPrimaryContainer
             } else {

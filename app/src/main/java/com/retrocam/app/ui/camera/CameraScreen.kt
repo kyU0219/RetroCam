@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.viewfinder.core.ImplementationMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -93,7 +94,8 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun CameraScreen(
-    viewModel: CameraViewModel = viewModel()
+    viewModel: CameraViewModel = viewModel(),
+    onOpenGalleryPicker: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -201,6 +203,7 @@ fun CameraScreen(
                 hasFlashUnit = hasFlashUnit,
                 compositionGuide = uiState.compositionGuide,
                 guideOpacity = uiState.guideOpacity,
+                dateStamp = uiState.dateStamp,
                 activePanel = activeTopPanel,
                 onTogglePanel = { panel ->
                     activeTopPanel = if (activeTopPanel == panel) TopControlPanel.NONE else panel
@@ -211,7 +214,9 @@ fun CameraScreen(
                 },
                 onFlashClick = viewModel::onFlashCycle,
                 onCompositionGuideSelected = viewModel::onCompositionGuideSelected,
-                onGuideOpacityChanged = viewModel::onGuideOpacityChanged
+                onGuideOpacityChanged = viewModel::onGuideOpacityChanged,
+                onDateStampToggle = viewModel::onDateStampToggle,
+                onDateStampColorSelected = viewModel::onDateStampColorSelected
             )
 
             Box(
@@ -294,6 +299,13 @@ fun CameraScreen(
                         )
                     }
 
+                    // Date stamp preview overlay (matches saved JPEG placement and proportions)
+                    DateStampOverlay(
+                        config = uiState.dateStamp,
+                        containerSize = viewfinderSize,
+                        modifier = Modifier.fillMaxSize()
+                    )
+
                     // Preview-only composition guide overlay (excluded from saved photos)
                     CompositionGuideOverlay(
                         guide = uiState.compositionGuide,
@@ -350,12 +362,17 @@ fun CameraScreen(
                     }
 
                     // Zoom preset pills floating at bottom of viewfinder
+                    val zoomBottomPadding by animateDpAsState(
+                        targetValue = if (uiState.dateStamp.enabled) 42.dp else 12.dp,
+                        animationSpec = tween(durationMillis = 160),
+                        label = "zoomBottomPadding"
+                    )
                     ZoomControls(
                         zoomState = zoomState,
                         onSelectZoomRatio = cameraController::setZoomRatio,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = 12.dp)
+                            .padding(bottom = zoomBottomPadding)
                     )
                 }
             }
@@ -371,6 +388,7 @@ fun CameraScreen(
                 captureCount = uiState.captureCount,
                 isCapturing = uiState.isCapturing,
                 isCameraReady = uiState.isCameraReady,
+                onOpenGalleryPicker = onOpenGalleryPicker,
                 onShutterClick = { viewModel.capturePhoto(cameraController) }
             )
         }
@@ -383,8 +401,10 @@ private fun CameraBottomDeck(
     captureCount: Int,
     isCapturing: Boolean,
     isCameraReady: Boolean,
+    onOpenGalleryPicker: () -> Unit,
     onShutterClick: () -> Unit
 ) {
+    val galleryDescription = stringResource(R.string.gallery_open_description)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -392,17 +412,19 @@ private fun CameraBottomDeck(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Left: latest captured thumbnail slot
+        // Left: Photo Picker / Gallery edit trigger with latest capture thumbnail
         Box(
             modifier = Modifier
                 .size(52.dp)
+                .semantics { contentDescription = galleryDescription }
                 .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surface)
                 .border(
                     width = 1.dp,
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     shape = RoundedCornerShape(14.dp)
-                ),
+                )
+                .clickable(onClick = onOpenGalleryPicker),
             contentAlignment = Alignment.Center
         ) {
             if (lastSavedThumbnail != null) {
@@ -412,11 +434,27 @@ private fun CameraBottomDeck(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(3.dp)
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(GlassOverlay),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.PhotoLibrary,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(11.dp)
+                    )
+                }
             } else {
                 Icon(
                     imageVector = Icons.Outlined.PhotoLibrary,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -506,7 +544,7 @@ private fun ShutterButton(
 }
 
 @Composable
-private fun StatusPill(
+internal fun StatusPill(
     message: CameraStatusMessage
 ) {
     Box(

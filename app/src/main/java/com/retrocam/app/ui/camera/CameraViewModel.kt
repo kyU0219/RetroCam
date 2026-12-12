@@ -6,12 +6,16 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.retrocam.app.R
+import com.retrocam.app.audio.ShutterSoundPlayer
+import com.retrocam.app.audio.SoundPoolShutterPlayer
 import com.retrocam.app.imaging.BitmapTransform
 import com.retrocam.app.imaging.CaptureProcessingRequest
 import com.retrocam.app.imaging.ImageProcessingPipeline
 import com.retrocam.app.imaging.MediaStoreImageSaver
 import com.retrocam.app.model.AspectRatioOption
 import com.retrocam.app.model.CompositionGuide
+import com.retrocam.app.model.DateStampColor
+import com.retrocam.app.model.DateStampFormat
 import com.retrocam.app.model.FlashOption
 import com.retrocam.app.model.RetroFilter
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +30,7 @@ import kotlinx.coroutines.withContext
 class CameraViewModel(application: Application) : AndroidViewModel(application) {
     private val processingPipeline = ImageProcessingPipeline()
     private val imageSaver = MediaStoreImageSaver(application.contentResolver)
+    private val shutterSoundPlayer: ShutterSoundPlayer = SoundPoolShutterPlayer(application)
 
     private val _uiState = MutableStateFlow(CameraUiState())
     val uiState: StateFlow<CameraUiState> = _uiState.asStateFlow()
@@ -54,6 +59,14 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(guideOpacity = CompositionGuide.clampOpacity(opacity)) }
     }
 
+    fun onDateStampToggle(enabled: Boolean) {
+        _uiState.update { it.copy(dateStamp = it.dateStamp.copy(enabled = enabled)) }
+    }
+
+    fun onDateStampColorSelected(color: DateStampColor) {
+        _uiState.update { it.copy(dateStamp = it.dateStamp.copy(color = color)) }
+    }
+
     fun onCameraError(message: String) {
         _uiState.update {
             it.copy(
@@ -72,6 +85,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         if (currentState.isCapturing || !currentState.isCameraReady) return
 
         viewModelScope.launch {
+            shutterSoundPlayer.playForFilter(currentState.selectedFilter)
+
             _uiState.update {
                 it.copy(
                     isCapturing = true,
@@ -93,7 +108,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                         jpegBytes = frame.jpegBytes,
                         rotationDegrees = frame.rotationDegrees,
                         aspectRatio = currentState.aspectRatio,
-                        filter = currentState.selectedFilter
+                        filter = currentState.selectedFilter,
+                        dateStamp = currentState.dateStamp,
+                        dateStampText = DateStampFormat.formatDate()
                     )
                 )
                 processedBitmap = bitmap
@@ -156,6 +173,11 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         } else {
             scaled
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        shutterSoundPlayer.release()
     }
 
     companion object {

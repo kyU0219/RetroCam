@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import com.retrocam.app.model.AspectRatioOption
 import com.retrocam.app.model.CompositionGuide
+import com.retrocam.app.model.DateStampConfig
 import com.retrocam.app.model.FlashOption
 import com.retrocam.app.model.RetroFilter
 
@@ -19,6 +20,7 @@ data class CameraUiState(
     val selectedFilter: RetroFilter = RetroFilter.DEFAULT,
     val compositionGuide: CompositionGuide = CompositionGuide.DEFAULT,
     val guideOpacity: Float = CompositionGuide.DEFAULT_OPACITY,
+    val dateStamp: DateStampConfig = DateStampConfig(),
     val isCameraReady: Boolean = false,
     val isCapturing: Boolean = false,
     val shutterFlashVisible: Boolean = false,

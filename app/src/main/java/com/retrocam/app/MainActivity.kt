@@ -6,7 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.retrocam.app.ui.camera.CameraScreen
+import com.retrocam.app.ui.RetroCamApp
 import com.retrocam.app.ui.theme.RetroCamTheme
 
 class MainActivity : ComponentActivity() {
@@ -18,7 +18,7 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             RetroCamTheme {
-                CameraScreen()
+                RetroCamApp()
             }
         }
     }

@@ -13,4 +13,14 @@
     <string name="aspect_ratio_control_description">アスペクト比: %1$s</string>
     <string name="guide_control_description">構図ガイド: %1$s</string>
     <string name="guide_opacity_label">透明度</string>
+    <string name="date_stamp_control_description">日付スタンプ</string>
+    <string name="date_stamp_title">日付スタンプ</string>
+    <string name="gallery_open_description">ギャラリーから写真を加工</string>
+    <string name="gallery_edit_title">ギャラリー加工</string>
+    <string name="gallery_pick_another">別の写真を選ぶ</string>
+    <string name="gallery_back_description">カメラへ戻る</string>
+    <string name="gallery_save_button">加工して保存</string>
+    <string name="gallery_saving_button">保存中…</string>
+    <string name="gallery_load_failed">画像の読み込みに失敗しました</string>
+    <string name="gallery_save_failed">画像の保存に失敗しました</string>
 </resources>
